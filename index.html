@@ -33,9 +33,14 @@ nav.tabs button.cur{background:var(--brand);color:#fff;border-color:var(--brand)
 .answer-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;}
 .mq-editable{border:2px solid var(--brand);border-radius:8px;min-width:180px;padding:8px 10px;background:#fff;font-size:18px;flex:1 1 200px;}
 .mq-editable .mq-root-block{padding:2px;}
-.kbd{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 12px;}
-.kbd button{flex:0 0 auto;border:1px solid var(--line);background:#eef3fa;color:var(--brand-d);border-radius:9px;min-width:48px;height:42px;font-size:16px;cursor:pointer;box-shadow:var(--shadow);}
-.kbd button:active{background:var(--brand);color:#fff;}
+.kbd{display:none;}
+.kbd.mobile{display:flex;flex-direction:column;gap:8px;margin:2px 0 12px;}
+.kbd.mobile .kb-row{display:flex;gap:8px;}
+.kbd.mobile .kb-row button{flex:1 1 0;border:1px solid var(--line);background:#eef3fa;color:var(--brand-d);border-radius:9px;min-width:0;height:48px;font-size:17px;cursor:pointer;box-shadow:var(--shadow);touch-action:manipulation;}
+.kbd.mobile .kb-row button:active{background:var(--brand);color:#fff;}
+.kbd.mobile .kb-row button.op{background:#e6edf9;font-weight:700;}
+.kbd.mobile .kb-row button.tpl{background:#dbe7f7;}
+.kbd.mobile .kb-row button.wide{flex:2 1 0;}
 .hintlist{margin:8px 0 6px;padding-left:22px;}
 .hintlist li{margin:4px 0;font-size:13.5px;color:var(--ink);}
 .hintlist ol.sublist{list-style:lower-alpha;padding-left:20px;margin:4px 0 4px;}
@@ -668,7 +673,7 @@ function buildCard(ex){
     +'<div class="prompt"></div>'
     +'<div class="given"></div>'
     +'<div class="qmath">\\( \\; \\)</div>'
-    +'<div class="lab">Tulis jawabanmu: tekan tombol di bawah untuk membuat pecahan (atas/bawah), akar, atau pangkat, lalu isi tiap bagiannya. Gunakan tombol panah kiri/kanan untuk berpindah antar bagian (mis. pembilang ke penyebut). Tekan Periksa bila selesai.</div>'
+    +'<div class="lab">Tulis jawabanmu di kotak di bawah ini, lalu tekan Periksa. Gunakan tombol panah kiri/kanan untuk berpindah antar bagian (mis. pembilang ke penyebut).</div>'
     +'<div class="kbd"></div>'
     +'<div class="answer-row">'
     +  '<span class="mq-editable"></span>'
@@ -751,18 +756,61 @@ function renderRefs(){
 /* ============================================================
    LAPIS 8 : event handling
    ============================================================ */
-// Tombol keyboard virtual. Menggunakan cmd('\\frac') dkk agar templat
-// pecahan/akar/pangkat dibuat sebagai kotak yang bisa diedit
-// (pembilang-penyebut, radikan, eksponen), bukan teks literal.
-var KB=[
-  {label:'x\u02e2', cmd:'^', type:'cmd', tip:'Pangkat (eksponen di atas)'},
-  {label:'a/b', cmd:'\\frac', type:'cmd', tip:'Pecahan (pembilang & penyebut)'},
-  {label:'\u221a', cmd:'\\sqrt', type:'cmd', tip:'Akar kuadrat'},
-  {label:'\u00d7', cmd:'\\times', type:'cmd', tip:'Kali'},
-  {label:'(', cmd:'(', type:'cmd', tip:'Kurung buka'},
-  {label:')', cmd:')', type:'cmd', tip:'Kurung tutup'},
-  {label:'\u232b', cmd:'Backspace', type:'keystroke', tip:'Hapus satu'}
+// Deteksi perangkat sentuh / mobile (layar sentuh utama + layar kecil).
+function isMobile(){
+  var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  var touch = ('ontouchstart' in window) || ((navigator.maxTouchPoints||0)>0);
+  var small = (window.innerWidth||screen.width||0) < 1024;
+  return (coarse || (touch && small));
+}
+
+// Tombol keyboard virtual untuk mobile (angka, huruf, operator, dan templat
+// pecahan/akar/pangkat). Dihasilkan hanya jika dibuka di perangkat sentuh.
+var MOBILE_KB=[
+  {label:'x\u02e2', cmd:'^', type:'cmd', cls:'tpl', tip:'Pangkat (eksponen di atas)'},
+  {label:'a/b', cmd:'\\frac', type:'cmd', cls:'tpl', tip:'Pecahan (pembilang & penyebut)'},
+  {label:'\u221a', cmd:'\\sqrt', type:'cmd', cls:'tpl', tip:'Akar kuadrat'},
+  {label:'(', cmd:'(', type:'cmd', cls:'tpl', tip:'Kurung buka'},
+  {label:')', cmd:')', type:'cmd', cls:'tpl', tip:'Kurung tutup'},
+  {label:'\u232b', cmd:'Backspace', type:'keystroke', cls:'op', tip:'Hapus satu'},
+  {label:'a', cmd:'a', type:'text', cls:'op'},
+  {label:'b', cmd:'b', type:'text', cls:'op'},
+  {label:'c', cmd:'c', type:'text', cls:'op'},
+  {label:'d', cmd:'d', type:'text', cls:'op'},
+  {label:'x', cmd:'x', type:'text', cls:'op'},
+  {label:'n', cmd:'n', type:'text', cls:'op'},
+  {label:'7', cmd:'7', type:'text'},
+  {label:'8', cmd:'8', type:'text'},
+  {label:'9', cmd:'9', type:'text'},
+  {label:'\u00f7', cmd:'/', type:'text', cls:'op'},
+  {label:'\u00d7', cmd:'\\times', type:'cmd', cls:'op'},
+  {label:'4', cmd:'4', type:'text'},
+  {label:'5', cmd:'5', type:'text'},
+  {label:'6', cmd:'6', type:'text'},
+  {label:'+', cmd:'+', type:'text', cls:'op'},
+  {label:'-', cmd:'-', type:'text', cls:'op'},
+  {label:'1', cmd:'1', type:'text'},
+  {label:'2', cmd:'2', type:'text'},
+  {label:'3', cmd:'3', type:'text'},
+  {label:'.', cmd:'.', type:'text'},
+  {label:',', cmd:',', type:'text'},
+  {label:'0', cmd:'0', type:'text'},
+  {label:'=', cmd:'=', type:'text', cls:'op'},
+  {label:'spasi', cmd:'\\ ', type:'text', cls:'op', wide:true},
+  {label:'C', cmd:'clear', type:'clear', cls:'op'}
 ];
+
+function keyInsert(card,k){
+  var ed=card.editor; if(!ed) return;
+  if(k.type==='keystroke'){ try{ ed.keystroke(k.cmd); }catch(e){} }
+  else if(k.type==='clear'){ clearEditor(card); return; }
+  else if(k.type==='cmd'){ try{ ed.cmd(k.cmd); }catch(e){ try{ ed.write(k.cmd); }catch(e2){} } }
+  else { // text
+    try{ ed.typedText(k.cmd); }
+    catch(e){ try{ ed.write(k.cmd); }catch(e2){} }
+  }
+  try{ ed.focus(); }catch(e){}
+}
 
 function bind(card){
   var checkBtn=card.querySelector('.check');
@@ -770,28 +818,33 @@ function bind(card){
   var similarBtn=card.querySelector('.similar');
   var resetBtn=card.querySelector('.reset');
 
-  // bangun keyboard virtual
-  var kbd=card.querySelector('.kbd');
-  KB.forEach(function(k){
-    var b=document.createElement('button');
-    b.textContent=k.label; b.setAttribute('title',k.tip); b.setAttribute('aria-label',k.tip);
-    b.addEventListener('click',function(){
-      var ed=card.editor; if(!ed) return;
-      if(k.type==='keystroke'){
-        try{ ed.keystroke(k.cmd); }catch(e){}
-      }else{
-        // cmd() membuat templat yang dapat diedit (pecahan atas-bawah,
-        // akar, pangkat) dan menaruh kursor ke dalam kotak pertamanya.
-        try{ ed.cmd(k.cmd); }
-        catch(e){
-          var fb={'^':'^{}','\\frac':'\\frac{}{}','\\sqrt':'\\sqrt{}','\\times':'\\times','(':'(',')':')'};
-          try{ ed.write(fb[k.cmd]||k.cmd); }catch(e2){}
-        }
+  // bangun keyboard virtual (hanya untuk perangkat sentuh/mobile)
+  if(isMobile()){
+    var kbd=card.querySelector('.kbd');
+    kbd.classList.add('mobile');
+    // susun tombol ke dalam baris yang seimbang (6 tombol per baris, baris terakhir lebih pendek)
+    var rows=[];
+    var cur=[];
+    MOBILE_KB.forEach(function(k,idx){
+      cur.push(k);
+      if(cur.length>=6 || idx===MOBILE_KB.length-1){
+        rows.push(cur); cur=[];
       }
-      try{ ed.focus(); }catch(e){}
     });
-    kbd.appendChild(b);
-  });
+    rows.forEach(function(rowArr){
+      var rowEl=document.createElement('div');
+      rowEl.className='kb-row';
+      rowArr.forEach(function(k){
+        var b=document.createElement('button');
+        b.textContent=k.label; b.setAttribute('aria-label',k.tip||k.label);
+        if(k.cls) b.classList.add(k.cls);
+        if(k.wide) b.classList.add('wide');
+        b.addEventListener('click',function(){ keyInsert(card,k); });
+        rowEl.appendChild(b);
+      });
+      kbd.appendChild(rowEl);
+    });
+  }
 
   checkBtn.addEventListener('click',function(){
     var v=card._v;
